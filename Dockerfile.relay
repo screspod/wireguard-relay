@@ -1,0 +1,11 @@
+FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go build -o bin/relay ./cmd/relay
+
+FROM alpine:3.19
+RUN apk add --no-cache wireguard-tools
+COPY --from=builder /app/bin/relay /usr/local/bin/relay
+ENTRYPOINT ["sh", "-c", "wg-quick up /etc/wireguard/wg0.conf && exec relay"]

@@ -1,0 +1,12 @@
+FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go build -o bin/agent ./cmd/agent && go build -o bin/api ./cmd/api
+
+FROM alpine:3.19
+RUN apk add --no-cache wireguard-tools
+COPY --from=builder /app/bin/agent /usr/local/bin/agent
+COPY --from=builder /app/bin/api /usr/local/bin/api
+ENTRYPOINT ["sh", "-c", "wg-quick up /etc/wireguard/wg0.conf && agent & api"]

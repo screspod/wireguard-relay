@@ -1,0 +1,44 @@
+# Network isolation is intentional.
+# cloud-net and onsite-net are separate bridge networks with no shared container.
+# The ONLY connectivity path between cloud and onsite is through the WireGuard tunnel.
+# Removing or breaking the tunnel WILL break cloud->onsite communication — this is expected.
+
+services:
+  cloud:
+    build:
+      context: .
+      dockerfile: Dockerfile.relay
+    ports:
+      - "9090:9090"
+      - "51820:51820/udp"
+    environment:
+      RELAY_TARGET: "http://10.0.0.2:8080"
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    volumes:
+      # Placeholder: replace with a secrets-injected path in production
+      - ./config/wg0-relay.conf:/etc/wireguard/wg0.conf:ro
+    networks:
+      - cloud-net
+
+  onsite:
+    build:
+      context: .
+      dockerfile: Dockerfile.onsite
+    environment:
+      API_ADDR: ":8080"
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    volumes:
+      # Placeholder: replace with a secrets-injected path in production
+      - ./config/wg0-agent.conf:/etc/wireguard/wg0.conf:ro
+    networks:
+      - onsite-net
+
+networks:
+  cloud-net:
+    driver: bridge
+  onsite-net:
+    driver: bridge
